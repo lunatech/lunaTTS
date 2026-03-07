@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lunatts"
+version = "0.1.0"
+description = "Local text-to-speech CLI for Apple Silicon using mlx-audio."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "mlx",
+  "mlx-audio",
+  "numpy",
+  "soundfile",
+]
+
+[project.scripts]
+lunatts = "lunatts.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest",
+  "ruff",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lunatts"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = [
+  "E",
+  "F",
+  "I",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

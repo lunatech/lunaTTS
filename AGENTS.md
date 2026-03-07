@@ -20,6 +20,7 @@ Do not drift into unrelated experiments unless the user explicitly asks.
 - make tests runnable with `uv run pytest`
 - use `ruff` as the first lint gate
 - avoid deep nested modules and subpackages
+- prioritize models that realistically fit this Apple M3 laptop with 16 GB unified memory
 
 ## Preferred project shape
 
@@ -46,6 +47,13 @@ If complexity grows, split only when the current file becomes hard to reason abo
 - prefer the smallest dependency set that can ship a working CLI
 - keep `mlx-audio` imports concentrated in one place
 - avoid introducing web frameworks until the local CLI and tests are stable
+
+## Model selection rules
+
+- start with `mlx-community/Kokoro-82M-bf16`
+- treat `Qwen3-TTS-12Hz-0.6B-Base-bf16` as the next comparison target
+- do not assume larger `1.7B`-class models are acceptable on this machine without measurement
+- prefer the model that gives a stable local baseline on this exact laptop, not the most capable model on paper
 
 ## Testing rules
 
