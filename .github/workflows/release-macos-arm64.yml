@@ -1,0 +1,58 @@
+name: Release macOS arm64 binary
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: macos-14
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Sync project
+        run: uv sync --frozen --dev
+
+      - name: Run tests
+        run: uv run pytest
+
+      - name: Build standalone binary
+        run: |
+          uv tool run --from pyinstaller==6.16.0 pyinstaller \
+            --onefile \
+            --name lunatts \
+            --paths src \
+            scripts/lunatts_main.py
+
+      - name: Verify binary architecture
+        run: |
+          file dist/lunatts
+          tar -czf lunatts-macos-arm64.tar.gz -C dist lunatts
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunatts-macos-arm64
+          path: lunatts-macos-arm64.tar.gz
+
+      - name: Attach asset to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: lunatts-macos-arm64.tar.gz
