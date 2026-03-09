@@ -5,7 +5,12 @@ import re
 from pathlib import Path
 from typing import Any
 
-from lunatts.types import DEFAULT_CHUNK_LINE_THRESHOLD
+from lunatts.types import (
+    DEFAULT_ARTIFACTS_DIR,
+    DEFAULT_CHUNK_LINE_THRESHOLD,
+    MAX_INPUT_BYTES,
+    MAX_INPUT_CHARS,
+)
 
 PARAGRAPH_SPLIT_RE = re.compile(r"\n\s*\n+")
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])(?:\s+|\n+)(?=[A-Z0-9\"'(\[])")
@@ -17,6 +22,9 @@ def validate_text(text: str) -> str:
     if not cleaned:
         msg = "text must not be empty"
         raise ValueError(msg)
+    if len(cleaned) > MAX_INPUT_CHARS:
+        msg = f"text must not exceed {MAX_INPUT_CHARS} characters"
+        raise ValueError(msg)
     return cleaned
 
 
@@ -26,6 +34,7 @@ def prepare_output_path(output_path: str | Path) -> Path:
         msg = "output path must end with .wav"
         raise ValueError(msg)
 
+    _validate_artifact_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -36,6 +45,13 @@ def read_input_text(
     chunk_line_threshold: int = DEFAULT_CHUNK_LINE_THRESHOLD,
 ) -> tuple[str, tuple[str, ...] | None]:
     path = Path(input_path)
+    try:
+        size_bytes = path.stat().st_size
+    except FileNotFoundError:
+        raise
+    if size_bytes > MAX_INPUT_BYTES:
+        msg = f"input file must not exceed {MAX_INPUT_BYTES} bytes"
+        raise ValueError(msg)
     text = path.read_text(encoding="utf-8")
     if path.suffix.lower() in {".md", ".markdown"}:
         text = normalize_markdown(text)
@@ -61,12 +77,19 @@ def normalize_markdown(text: str) -> str:
     normalized = re.sub(r"^[ \t]*[-*+][ \t]+", "", normalized, flags=re.MULTILINE)
     normalized = re.sub(r"^[ \t]*\d+\.[ \t]+", "", normalized, flags=re.MULTILINE)
     normalized = re.sub(r"^[ \t]*>[ \t]?", "", normalized, flags=re.MULTILINE)
-    normalized = re.sub(r"(\*\*|__)(.*?)\1", r"\2", normalized)
+    normalized = re.sub(r"(\*\*|__)(.*?)\1", _render_strong_emphasis, normalized)
     normalized = re.sub(r"(\*|_)(.*?)\1", r"\2", normalized)
     normalized = re.sub(r"^[ \t]*[-*_]{3,}[ \t]*$", " ", normalized, flags=re.MULTILINE)
     normalized = re.sub(r"\n{2,}", "\n\n", normalized)
     normalized = re.sub(r"[ \t]+", " ", normalized)
     return normalized.strip()
+
+
+def _render_strong_emphasis(match: re.Match[str]) -> str:
+    emphasized = re.sub(r"\s+", " ", match.group(2)).strip()
+    if not emphasized:
+        return ""
+    return f'"{emphasized.upper()}"'
 
 
 def chunk_text(text: str, *, max_lines: int = DEFAULT_CHUNK_LINE_THRESHOLD) -> tuple[str, ...]:
@@ -144,3 +167,30 @@ def write_wav(output_path: Path, audio: Any, sample_rate: int) -> None:
     import soundfile as sf
 
     sf.write(str(output_path), audio, sample_rate)
+
+
+def _validate_artifact_path(path: Path) -> None:
+    artifact_root = (Path.cwd() / DEFAULT_ARTIFACTS_DIR).resolve(strict=False)
+    candidate = _resolve_from_cwd(path)
+
+    for parent in [candidate.parent, *candidate.parent.parents]:
+        if parent.exists() and parent.is_symlink():
+            raise ValueError(f"output path must not traverse symlinked directories: {parent}")
+        if parent == parent.parent:
+            break
+
+    resolved_candidate = candidate.resolve(strict=False)
+
+    try:
+        resolved_candidate.relative_to(artifact_root)
+    except ValueError as exc:
+        raise ValueError(f"output path must stay under {DEFAULT_ARTIFACTS_DIR}") from exc
+
+    if candidate.exists() or candidate.is_symlink():
+        raise FileExistsError(f"refusing to overwrite existing artifact: {path}")
+
+
+def _resolve_from_cwd(path: Path) -> Path:
+    if path.is_absolute():
+        return path
+    return Path.cwd() / path

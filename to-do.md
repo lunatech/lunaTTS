@@ -21,18 +21,24 @@
 - [x] Add `tests/test_cli.py`
 - [x] Add `tests/test_io.py`
 - [x] Mock `mlx-audio` interactions instead of downloading models in unit tests
-- [ ] Make `uv run pytest` pass locally
+- [x] Make `uv run pytest` pass locally
 
 ## Quality gates
 
 - [x] Configure `ruff` in `pyproject.toml`
-- [ ] Make `uv run ruff check .` pass
-- [ ] Make `uv run ruff format --check .` pass
+- [x] Make `uv run ruff check .` pass
+- [x] Make `uv run ruff format --check .` pass
 - [x] Add simple error messages for invalid CLI input
+
+## Publishing
+
+- [x] Replace the internal README with a public-facing open source README
+- [x] Add a GitHub Actions workflow to build a macOS arm64 release binary
+- [x] Add a project license before publishing the repository publicly
 
 ## Manual verification
 
-- [ ] Add an `artifacts/audio/` output convention
+- [x] Add an `artifacts/audio/` output convention
 - [ ] Confirm `mlx-community/Kokoro-82M-bf16` fits and runs on this M3 Air
 - [x] Confirm `mlx-community/Kokoro-82M-bf16` fits and runs on this M3 Air
 - [ ] Test whether `Qwen3-TTS-12Hz-0.6B-Base-bf16` is still practical on this machine

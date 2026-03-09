@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
   "mlx",
-  "mlx-audio",
+  "mlx-audio==0.3.1",
   "numpy",
   "soundfile",
 ]
@@ -23,6 +23,9 @@ dev = [
   "pytest",
   "ruff",
 ]
+
+[tool.uv]
+prerelease = "allow"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/lunatts"]
