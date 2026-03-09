@@ -89,6 +89,44 @@ uv run lunatts --text "hello" --output artifacts/audio/hello.wav
 --log-level {DEBUG,INFO,WARNING,ERROR}
 ```
 
+## How `main()` Works
+
+The CLI entrypoint is `src/lunatts/cli.py:main()`. Its job is thin orchestration:
+
+- Build the argument parser and parse `argv`.
+- Configure logging from `--log-level`.
+- Read input from `--text` or load and preprocess `--input-file`.
+- Build a `SynthesisRequest` with the selected model and generation options.
+- Construct `TTSClient` unless one was injected for tests.
+- Call `client.synthesize(request)`.
+- Print the final output path on success, or print an error to stderr and return exit code `1`.
+
+There is no long-running process here. Each CLI invocation handles one synthesis request and exits.
+
+## How The Engine Works
+
+The synthesis engine lives in `src/lunatts/engine.py`, centered on `TTSClient.synthesize()`.
+
+Its flow is:
+
+- Validate the input text and prepare a safe output path under `artifacts/audio/`.
+- Start from the chunks provided by the CLI, or fall back to a single text segment.
+- Load the requested `mlx-audio` model on first use and cache it on the client.
+- If the model exposes a tokenizer, rechunk the text to stay within the model's prompt token
+  budget.
+- Reject requests that expand past the configured segment limit.
+- For each resolved segment, build `model.generate(...)` kwargs from the request and the model's
+  supported parameters.
+- Consume the model's generated audio pieces, track sample counts, and enforce audio size and
+  sample-rate consistency checks.
+- When multiple segments are synthesized, write intermediate chunk WAV files next to the final
+  artifact.
+- Concatenate all audio, write the final WAV, validate the artifact size, and return a
+  `SynthesisResult`.
+
+This keeps the CLI simple while concentrating `mlx-audio` loading, model-specific argument handling,
+rechunking, and artifact writing in one module.
+
 ## Models
 
 Current default:
